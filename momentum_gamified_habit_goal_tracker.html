@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Momentum — Gamified Habit & Goal Tracker</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            obsidian: '#0B0F17',
+            slatecard: '#131926',
+            slateborder: '#1F293D',
+          },
+          animation: {
+            'float-up': 'floatUp 0.9s ease-out forwards',
+            'pop-in': 'popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+          },
+          keyframes: {
+            floatUp: {
+              '0%': { opacity: '1', transform: 'translateY(0) scale(1)' },
+              '100%': { opacity: '0', transform: 'translateY(-44px) scale(1.15)' },
+            },
+            popIn: {
+              '0%': { opacity: '0', transform: 'scale(0.95) translateY(8px)' },
+              '100%': { opacity: '1', transform: 'scale(1) translateY(0)' },
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0B0F17;
+      background-image:
+        radial-gradient(at 10% 0%, rgba(16, 185, 129, 0.08) 0px, transparent 50%),
+        radial-gradient(at 90% 10%, rgba(59, 130, 246, 0.08) 0px, transparent 50%);
+      color: #F1F5F9;
+      min-height: 100vh;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0B0F17; }
+    ::-webkit-scrollbar-thumb { background: #1F293D; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #334155; }
+    /* Remove number input arrows */
+    input[type='number']::-webkit-inner-spin-button,
+    input[type='number']::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type='number'] { -moz-appearance: textfield; }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-emerald-500/30 selection:text-emerald-200 pb-20">
+
+  <!-- Floating Point Badge Container -->
+  <div id="floating-layer" class="pointer-events-none fixed inset-0 z-50 overflow-hidden"></div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-xl border border-emerald-500/30 bg-slatecard/95 px-4 py-3 text-sm font-medium text-emerald-300 shadow-2xl shadow-emerald-950/50 backdrop-blur-md transition-all duration-300 opacity-0 translate-y-4">
+    <span id="toast-icon">✨</span>
+    <span id="toast-msg">Logged!</span>
+  </div>
+
+  <!-- Main App Wrapper -->
+  <div class="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+
+    <!-- Top Navigation / Brand & Date Switcher -->
+    <header class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex items-center gap-3">
+        <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-blue-600 shadow-lg shadow-emerald-500/20">
+          <svg class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl font-extrabold tracking-tight text-white sm:text-2xl">Momentum</h1>
+          <p class="text-xs font-medium text-slate-400">Daily Gamified Habit & Goal Tracker</p>
+        </div>
+      </div>
+
+      <!-- Date Switcher & Add Habit Button -->
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex items-center rounded-xl border border-slateborder bg-slatecard p-1">
+          <button id="prev-day-btn" title="Previous Day" class="rounded-lg p-2 text-slate-400 transition hover:bg-slate-800 hover:text-white active:scale-95">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
+          <div class="px-3 text-center">
+            <div id="active-date-label" class="text-xs font-bold text-white">Today</div>
+            <div id="active-date-sub" class="text-[10px] text-slate-400">Dec 26, 2026</div>
+          </div>
+          <button id="next-day-btn" title="Next Day" class="rounded-lg p-2 text-slate-400 transition hover:bg-slate-800 hover:text-white active:scale-95 disabled:opacity-30 disabled:pointer-events-none">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
+        </div>
+
+        <button id="open-add-modal-btn" class="flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400 active:scale-95">
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>New Habit</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Dashboard Stats & Level Progress -->
+    <section class="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <!-- Total Lifetime Points -->
+      <div class="rounded-2xl border border-slateborder bg-slatecard p-5 shadow-xl">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Lifetime Points</span>
+          <span class="rounded-lg bg-blue-500/15 px-2 py-0.5 text-xs font-semibold text-blue-400">XP</span>
+        </div>
+        <div id="stat-total-points" class="mt-2 text-3xl font-extrabold tracking-tight text-white">0</div>
+        <div class="mt-1 text-xs text-slate-400">Across all tracked days</div>
+      </div>
+
+      <!-- Active Day Points -->
+      <div class="rounded-2xl border border-slateborder bg-slatecard p-5 shadow-xl">
+        <div class="flex items-center justify-between">
+          <span id="stat-day-label" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Today's Points</span>
+          <span class="rounded-lg bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-400">Daily</span>
+        </div>
+        <div id="stat-day-points" class="mt-2 text-3xl font-extrabold tracking-tight text-emerald-400">0</div>
+        <div id="stat-day-entries" class="mt-1 text-xs text-slate-400">0 actions logged</div>
+      </div>
+
+      <!-- Current Streak -->
+      <div class="rounded-2xl border border-slateborder bg-slatecard p-5 shadow-xl">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Current Streak</span>
+          <span class="rounded-lg bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-400">🔥</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-1.5">
+          <span id="stat-streak" class="text-3xl font-extrabold tracking-tight text-amber-400">0</span>
+          <span class="text-sm font-semibold text-slate-400">days</span>
+        </div>
+        <div class="mt-1 text-xs text-slate-400">Keep logging daily to grow</div>
+      </div>
+
+      <!-- Level Progress Card -->
+      <div class="rounded-2xl border border-slateborder bg-gradient-to-br from-slatecard to-[#162033] p-5 shadow-xl">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Level Progress</span>
+          <span id="stat-level-badge" class="rounded-full bg-gradient-to-r from-emerald-500 to-blue-500 px-2.5 py-0.5 text-xs font-bold text-white shadow">LVL 1</span>
+        </div>
+        <div class="mt-3 flex items-end justify-between text-xs">
+          <span id="stat-level-xp" class="font-bold text-white">0 / 1,000 XP</span>
+          <span id="stat-level-pct" class="font-medium text-emerald-400">0%</span>
+        </div>
+        <div class="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-800">
+          <div id="stat-level-bar" class="h-full rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-blue-500 transition-all duration-500" style="width: 0%"></div>
+        </div>
+        <div class="mt-1.5 text-[11px] text-slate-400">1,000 pts per level (Max Level 50)</div>
+      </div>
+    </section>
+
+    <!-- 7-Day Activity Chart -->
+    <section class="mb-8 rounded-2xl border border-slateborder bg-slatecard p-5 shadow-xl sm:p-6">
+      <div class="mb-4 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 class="text-base font-bold text-white">7-Day Momentum</h2>
+          <p class="text-xs text-slate-400">Points earned over the past week</p>
+        </div>
+        <div id="week-total-label" class="text-xs font-semibold text-blue-400">0 pts this week</div>
+      </div>
+      <div id="weekly-chart" class="grid h-36 grid-cols-7 items-end gap-2 sm:gap-4">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+    <!-- Habits Grid -->
+    <section class="mb-8">
+      <div class="mb-4 flex items-center justify-between">
+        <h2 class="text-lg font-bold text-white">Your Habits & Goals</h2>
+        <span class="text-xs text-slate-400">Click quick buttons or enter custom amounts</span>
+      </div>
+      <div id="habits-grid" class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+    <!-- Daily Activity Log -->
+    <section class="rounded-2xl border border-slateborder bg-slatecard p-5 shadow-xl sm:p-6">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="log-title" class="text-base font-bold text-white">Today's Activity Log</h2>
+          <p class="text-xs text-slate-400">Click the trash icon to delete any accidental entry</p>
+        </div>
+        <button id="clear-day-btn" class="rounded-lg border border-slate-700 bg-slate-800/60 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-red-500/50 hover:bg-red-500/10 hover:text-red-300 active:scale-95">
+          Clear Day
+        </button>
+      </div>
+      <div id="activity-log" class="divide-y divide-slateborder/80">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Add / Edit Habit Modal -->
+  <div id="habit-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md animate-pop-in rounded-2xl border border-slateborder bg-slatecard p-6 shadow-2xl">
+      <div class="mb-5 flex items-center justify-between">
+        <h3 id="modal-title" class="text-lg font-bold text-white">Create Custom Habit</h3>
+        <button id="close-modal-btn" class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-white">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="habit-form" class="space-y-4">
+        <input type="hidden" id="habit-edit-id" />
+
+        <div class="grid grid-cols-4 gap-3">
+          <div class="col-span-1">
+            <label class="mb-1 block text-xs font-semibold text-slate-300">Icon</label>
+            <input id="habit-icon" type="text" value="⚡" maxlength="4" required class="w-full rounded-xl border border-slateborder bg-obsidian px-3 py-2.5 text-center text-lg text-white focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500" />
+          </div>
+          <div class="col-span-3">
+            <label class="mb-1 block text-xs font-semibold text-slate-300">Habit Name</label>
+            <input id="habit-name" type="text" placeholder="e.g., Drink Water" required class="w-full rounded-xl border border-slateborder bg-obsidian px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-slate-300">Points Earned</label>
+            <input id="habit-points" type="number" step="any" min="0.1" value="10" required class="w-full rounded-xl border border-slateborder bg-obsidian px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-slate-300">Per X Units</label>
+            <input id="habit-per" type="number" step="any" min="0.1" value="1" required class="w-full rounded-xl border border-slateborder bg-obsidian px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-slate-300">Unit Name</label>
+            <input id="habit-unit" type="text" placeholder="e.g., liters, pages" required class="w-full rounded-xl border border-slateborder bg-obsidian px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-slate-300">Daily Target</label>
+            <input id="habit-target" type="number" step="any" min="1" value="1" required class="w-full rounded-xl border border-slateborder bg-obsidian px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-slate-300">Input Mode</label>
+            <select id="habit-type" class="w-full rounded-xl border border-slateborder bg-obsidian px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+              <option value="scalable">Scalable (numeric + quick)</option>
+              <option value="click">One-Click Counter</option>
+            </select>
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-slate-300">Accent Color</label>
+            <select id="habit-color" class="w-full rounded-xl border border-slateborder bg-obsidian px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+              <option value="emerald">Emerald</option>
+              <option value="blue">Electric Blue</option>
+              <option value="amber">Amber</option>
+              <option value="purple">Purple</option>
+              <option value="rose">Rose</option>
+              <option value="cyan">Cyan</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-slate-300">Quick-Add Values (comma separated)</label>
+          <input id="habit-quick" type="text" placeholder="e.g., 1, 2, 5" value="1, 2, 5" class="w-full rounded-xl border border-slateborder bg-obsidian px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500" />
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" id="cancel-modal-btn" class="rounded-xl border border-slateborder px-4 py-2.5 text-sm font-medium text-slate-300 transition hover:bg-slate-800">Cancel</button>
+          <button type="submit" class="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 active:scale-95">Save Habit</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirm Action Modal (No native confirm/alert used) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-sm animate-pop-in rounded-2xl border border-slateborder bg-slatecard p-6 shadow-2xl">
+      <h3 id="confirm-title" class="text-base font-bold text-white">Are you sure?</h3>
+      <p id="confirm-message" class="mt-2 text-sm text-slate-400">This action cannot be undone.</p>
+      <div class="mt-5 flex justify-end gap-2">
+        <button id="confirm-cancel-btn" class="rounded-xl border border-slateborder px-4 py-2 text-sm font-medium text-slate-300 transition hover:bg-slate-800">Cancel</button>
+        <button id="confirm-ok-btn" class="rounded-xl bg-red-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-400 active:scale-95">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ============================================================
+     * MOMENTUM — Gamified Habit & Goal Tracker
+     * Full localStorage persistence, scalable point math,
+     * date switcher, 7-day chart, custom habits & activity log.
+     * ============================================================ */
+
+    const STORAGE_KEY = 'momentum_habit_tracker_v1';
+
+    // Exact pre-loaded habits requested by the user
+    const DEFAULT_HABITS = [
+      {
+        id: 'calories',
+        name: 'Calories',
+        icon: '🔥',
+        unit: 'cal',
+        pointsPerUnit: 0.1, // 300 pts per 3,000 calories
+        ruleText: '+300 pts per 3,000 cal',
+        type: 'scalable',
+        quickAdds: [500, 1000, 3000],
+        dailyTarget: 3000,
+        color: 'amber',
+      },
+      {
+        id: 'protein',
+        name: 'Protein',
+        icon: '🥩',
+        unit: 'g',
+        pointsPerUnit: 0.1, // 20 pts per 200g protein
+        ruleText: '+20 pts per 200g',
+        type: 'scalable',
+        quickAdds: [25, 50, 200],
+        dailyTarget: 200,
+        color: 'rose',
+      },
+      {
+        id: 'gym',
+        name: 'Gym',
+        icon: '🏋️',
+        unit: 'session',
+        pointsPerUnit: 100, // 100 pts per session
+        ruleText: '+100 pts per session',
+        type: 'click',
+        quickAdds: [1],
+        dailyTarget: 1,
+        color: 'emerald',
+      },
+      {
+        id: 'reading',
+        name: 'Reading',
+        icon: '📚',
+        unit: 'min',
+        pointsPerUnit: 10, // 100 pts per 10 minutes
+        ruleText: '+100 pts per 10 min',
+        type: 'scalable',
+        quickAdds: [10, 20, 30],
+        dailyTarget: 10,
+        color: 'blue',
+      },
+      {
+        id: 'pushups',
+        name: 'Pushups',
+        icon: '💪',
+        unit: 'reps',
+        pointsPerUnit: 1, // 1 pt per pushup
+        ruleText: '+1 pt per pushup',
+        type: 'scalable',
+        quickAdds: [10, 25, 50],
+        dailyTarget: 50,
+        color: 'purple',
+      },
+      {
+        id: 'running',
+        name: 'Running',
+        icon: '🏃',
+        unit: 'set',
+        pointsPerUnit: 100, // 100 pts per set of running
+        ruleText: '+100 pts per set',
+        type: 'click',
+        quickAdds: [1],
+        dailyTarget: 1,
+        color: 'cyan',
+      },
+    ];
+
+    // Tailwind color class presets
+    const COLOR_MAP = {
+      emerald: {
+        badge: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/20',
+        bar: 'bg-emerald-500',
+        btn: 'bg-emerald-500 hover:bg-emerald-400 text-slate-950',
+        quick: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20',
+        text: 'text-emerald-400',
+      },
+      blue: {
+        badge: 'bg-blue-500/15 text-blue-400 border-blue-500/20',
+        bar: 'bg-blue-500',
+        btn: 'bg-blue-500 hover:bg-blue-400 text-white',
+        quick: 'border-blue-500/30 bg-blue-500/10 text-blue-300 hover:bg-blue-500/20',
+        text: 'text-blue-400',
+      },
+      amber: {
+        badge: 'bg-amber-500/15 text-amber-400 border-amber-500/20',
+        bar: 'bg-amber-500',
+        btn: 'bg-amber-500 hover:bg-amber-400 text-slate-950',
+        quick: 'border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20',
+        text: 'text-amber-400',
+      },
+      purple: {
+        badge: 'bg-purple-500/15 text-purple-400 border-purple-500/20',
+        bar: 'bg-purple-500',
+        btn: 'bg-purple-500 hover:bg-purple-400 text-white',
+        quick: 'border-purple-500/30 bg-purple-500/10 text-purple-300 hover:bg-purple-500/20',
+        text: 'text-purple-400',
+      },
+      rose: {
+        badge: 'bg-rose-500/15 text-rose-400 border-rose-500/20',
+        bar: 'bg-rose-500',
+        btn: 'bg-rose-500 hover:bg-rose-400 text-white',
+        quick: 'border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20',
+        text: 'text-rose-400',
+      },
+      cyan: {
+        badge: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/20',
+        bar: 'bg-cyan-500',
+        btn: 'bg-cyan-500 hover:bg-cyan-400 text-slate-950',
+        quick: 'border-cyan-500/30 bg-cyan-500/10 text-cyan-300 hover:bg-cyan-500/20',
+        text: 'text-cyan-400',
+      },
+    };
+
+    // App State
+    let state = {
+      habits: [],
+      logs: {}, // { 'YYYY-MM-DD': [ { id, habitId, habitName, habitIcon, amount, unit, points, timestamp } ] }
+    };
+
+    let activeDateKey = getTodayKey();
+    let confirmCallback = null;
+    let toastTimer = null;
+
+    // Helpers for local date keys (YYYY-MM-DD)
+    function formatDateKey(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getTodayKey() {
+      return formatDateKey(new Date());
+    }
+
+    function parseDateKey(key) {
+      const [y, m, d] = key.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function shiftDateKey(key, deltaDays) {
+      const dt = parseDateKey(key);
+      dt.setDate(dt.getDate() + deltaDays);
+      return formatDateKey(dt);
+    }
+
+    function formatDisplayDate(key) {
+      const dt = parseDateKey(key);
+      return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    function roundPts(num) {
+      return Math.round(num * 100) / 100;
+    }
+
+    function formatPts(num) {
+      const rounded = roundPts(num);
+      return Number.isInteger(rounded) ? rounded.toLocaleString() : rounded.toFixed(1);
+    }
+
+    // Persistence
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.habits = Array.isArray(parsed.habits) && parsed.habits.length ? parsed.habits : [...DEFAULT_HABITS];
+          state.logs = parsed.logs && typeof parsed.logs === 'object' ? parsed.logs : {};
+        } else {
+          state.habits = JSON.parse(JSON.stringify(DEFAULT_HABITS));
+          state.logs = {};
+          saveState();
+        }
+      } catch (err) {
+        console.error('Failed to load state:', err);
+        state.habits = JSON.parse(JSON.stringify(DEFAULT_HABITS));
+        state.logs = {};
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        console.error('Failed to save state:', err);
+      }
+    }
+
+    // Calculations
+    function getDayLogs(dateKey) {
+      return state.logs[dateKey] || [];
+    }
+
+    function getDayPoints(dateKey) {
+      return roundPts(getDayLogs(dateKey).reduce((sum, entry) => sum + (Number(entry.points) || 0), 0));
+    }
+
+    function getTotalPoints() {
+      let total = 0;
+      for (const key in state.logs) {
+        total += getDayPoints(key);
+      }
+      return roundPts(total);
+    }
+
+    function calculateStreak() {
+      const todayKey = getTodayKey();
+      let streak = 0;
+      let cursor = todayKey;
+
+      // If nothing logged today yet, check if yesterday started an active streak
+      if (getDayPoints(cursor) <= 0) {
+        cursor = shiftDateKey(cursor, -1);
+      }
+
+      while (getDayPoints(cursor) > 0) {
+        streak++;
+        cursor = shiftDateKey(cursor, -1);
+      }
+      return streak;
+    }
+
+    function calculateLevel(totalPoints) {
+      const rawLevel = Math.floor(totalPoints / 1000) + 1;
+      const level = Math.min(50, Math.max(1, rawLevel));
+      const xpInLevel = level >= 50 ? 1000 : roundPts(totalPoints % 1000);
+      const pct = Math.min(100, (xpInLevel / 1000) * 100);
+      return { level, xpInLevel, pct };
+    }
+
+    // Micro-interactions: Toast & Floating Badge
+    function showToast(msg, icon = '✨') {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      document.getElementById('toast-icon').textContent = icon;
+      el.classList.remove('opacity-0', 'translate-y-4');
+      el.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100', 'translate-y-0');
+        el.classList.add('opacity-0', 'translate-y-4');
+      }, 2200);
+    }
+
+    function spawnFloatingBadge(text, sourceEl) {
+      const layer = document.getElementById('floating-layer');
+      const badge = document.createElement('div');
+      badge.className = 'fixed z-50 rounded-full bg-emerald-500 px-3 py-1 text-xs font-extrabold text-slate-950 shadow-lg shadow-emerald-500/40 animate-float-up';
+      badge.textContent = text;
+
+      if (sourceEl) {
+        const rect = sourceEl.getBoundingClientRect();
+        badge.style.left = `${rect.left + rect.width / 2 - 36}px`;
+        badge.style.top = `${rect.top - 8}px`;
+      } else {
+        badge.style.left = '50%';
+        badge.style.top = '45%';
+      }
+
+      layer.appendChild(badge);
+      setTimeout(() => badge.remove(), 950);
+    }
+
+    // Log Habit Entry
+    function logHabit(habitId, amount, sourceEl = null) {
+      const habit = state.habits.find((h) => h.id === habitId);
+      if (!habit) return;
+      const numericAmount = parseFloat(amount);
+      if (isNaN(numericAmount) || numericAmount <= 0) {
+        showToast('Please enter a valid positive number', '⚠️');
+        return;
+      }
+
+      const points = roundPts(numericAmount * habit.pointsPerUnit);
+      const entry = {
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        habitId: habit.id,
+        habitName: habit.name,
+        habitIcon: habit.icon,
+        amount: numericAmount,
+        unit: habit.unit,
+        points,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      };
+
+      if (!state.logs[activeDateKey]) {
+        state.logs[activeDateKey] = [];
+      }
+      state.logs[activeDateKey].unshift(entry);
+      saveState();
+      render();
+
+      spawnFloatingBadge(`+${formatPts(points)} pts`, sourceEl);
+      showToast(`+${formatPts(points)} pts for ${habit.name} (${numericAmount} ${habit.unit})`, habit.icon);
+    }
+
+    function undoLogEntry(entryId) {
+      if (!state.logs[activeDateKey]) return;
+      const entry = state.logs[activeDateKey].find((e) => e.id === entryId);
+      state.logs[activeDateKey] = state.logs[activeDateKey].filter((e) => e.id !== entryId);
+      saveState();
+      render();
+      if (entry) {
+        showToast(`Deleted ${entry.habitName} (${formatPts(entry.amount)} ${entry.unit}, -${formatPts(entry.points)} pts)`, '🗑️');
+      } else {
+        showToast('Entry deleted', '🗑️');
+      }
+    }
+
+    function undoLastForHabit(habitId) {
+      const dayLogs = state.logs[activeDateKey];
+      if (!dayLogs || dayLogs.length === 0) return;
+      // Entries are stored newest-first via unshift, so the first match is the most recent
+      const idx = dayLogs.findIndex((e) => e.habitId === habitId);
+      if (idx === -1) {
+        showToast('No entries to undo for this habit today', 'ℹ️');
+        return;
+      }
+      const [removed] = dayLogs.splice(idx, 1);
+      saveState();
+      render();
+      showToast(`Undid ${removed.habitName}: -${formatPts(removed.amount)} ${removed.unit} (-${formatPts(removed.points)} pts)`, '↩️');
+    }
+
+    // Confirm Modal
+    function openConfirm(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onConfirm;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirm() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      confirmCallback = null;
+    }
+
+    // Render Header, Stats & Date
+    function renderStats() {
+      const todayKey = getTodayKey();
+      const isToday = activeDateKey === todayKey;
+      const isYesterday = activeDateKey === shiftDateKey(todayKey, -1);
+
+      document.getElementById('active-date-label').textContent = isToday ? 'Today' : isYesterday ? 'Yesterday' : 'Past Day';
+      document.getElementById('active-date-sub').textContent = formatDisplayDate(activeDateKey);
+      document.getElementById('next-day-btn').disabled = isToday;
+
+      const dayLabel = isToday ? "Today's Points" : `${formatDisplayDate(activeDateKey)} Pts`;
+      document.getElementById('stat-day-label').textContent = dayLabel;
+      document.getElementById('log-title').textContent = isToday ? "Today's Activity Log" : `Activity Log (${formatDisplayDate(activeDateKey)})`;
+
+      const totalPts = getTotalPoints();
+      const dayPts = getDayPoints(activeDateKey);
+      const dayCount = getDayLogs(activeDateKey).length;
+      const streak = calculateStreak();
+      const { level, xpInLevel, pct } = calculateLevel(totalPts);
+
+      document.getElementById('stat-total-points').textContent = formatPts(totalPts);
+      document.getElementById('stat-day-points').textContent = formatPts(dayPts);
+      document.getElementById('stat-day-entries').textContent = `${dayCount} ${dayCount === 1 ? 'action' : 'actions'} logged`;
+      document.getElementById('stat-streak').textContent = streak;
+
+      document.getElementById('stat-level-badge').textContent = `LVL ${level}`;
+      document.getElementById('stat-level-xp').textContent = `${formatPts(xpInLevel)} / 1,000 XP`;
+      document.getElementById('stat-level-pct').textContent = `${Math.round(pct)}%`;
+      document.getElementById('stat-level-bar').style.width = `${pct}%`;
+    }
+
+    // Render 7-Day Bar Chart
+    function renderWeeklyChart() {
+      const container = document.getElementById('weekly-chart');
+      container.innerHTML = '';
+
+      const todayKey = getTodayKey();
+      const days = [];
+      let maxPts = 100;
+      let weekTotal = 0;
+
+      for (let i = 6; i >= 0; i--) {
+        const key = shiftDateKey(todayKey, -i);
+        const pts = getDayPoints(key);
+        const dt = parseDateKey(key);
+        const shortDay = dt.toLocaleDateString('en-US', { weekday: 'short' });
+        days.push({ key, pts, shortDay });
+        if (pts > maxPts) maxPts = pts;
+        weekTotal += pts;
+      }
+
+      document.getElementById('week-total-label').textContent = `${formatPts(weekTotal)} pts this week`;
+
+      days.forEach((d) => {
+        const heightPct = d.pts > 0 ? Math.max(8, Math.round((d.pts / maxPts) * 100)) : 4;
+        const isActive = d.key === activeDateKey;
+        const barColor = isActive
+          ? 'bg-gradient-to-t from-emerald-600 to-emerald-400 shadow-lg shadow-emerald-500/20'
+          : d.pts > 0
+          ? 'bg-gradient-to-t from-blue-600/80 to-blue-400/90 hover:from-blue-500 hover:to-blue-300'
+          : 'bg-slate-800';
+
+        const col = document.createElement('button');
+        col.type = 'button';
+        col.className = 'group flex h-full flex-col items-center justify-end gap-1.5 focus:outline-none';
+        col.title = `${d.shortDay} (${formatDisplayDate(d.key)}): ${formatPts(d.pts)} pts`;
+        col.innerHTML = `
+          <span class="text-[10px] font-semibold ${isActive ? 'text-emerald-400' : 'text-slate-400 group-hover:text-white'}">${d.pts > 0 ? formatPts(d.pts) : '0'}</span>
+          <div class="relative flex h-24 w-full items-end justify-center overflow-hidden rounded-lg bg-slate-900/60 p-0.5">
+            <div class="w-full rounded-md transition-all duration-500 ${barColor}" style="height: ${heightPct}%"></div>
+          </div>
+          <span class="text-[11px] font-medium ${isActive ? 'text-white font-bold' : 'text-slate-500'}">${d.shortDay}</span>
+        `;
+        col.addEventListener('click', () => {
+          activeDateKey = d.key;
+          render();
+        });
+        container.appendChild(col);
+      });
+    }
+
+    // Render Habit Cards
+    function renderHabits() {
+      const grid = document.getElementById('habits-grid');
+      grid.innerHTML = '';
+
+      const dayLogs = getDayLogs(activeDateKey);
+
+      state.habits.forEach((habit) => {
+        const theme = COLOR_MAP[habit.color] || COLOR_MAP.emerald;
+        const habitEntries = dayLogs.filter((e) => e.habitId === habit.id);
+        const loggedAmount = roundPts(habitEntries.reduce((s, e) => s + e.amount, 0));
+        const loggedPoints = roundPts(habitEntries.reduce((s, e) => s + e.points, 0));
+        const pct = habit.dailyTarget > 0 ? Math.min(100, Math.round((loggedAmount / habit.dailyTarget) * 100)) : 0;
+
+        const card = document.createElement('div');
+        card.className = 'flex flex-col justify-between rounded-2xl border border-slateborder bg-slatecard p-5 shadow-xl transition hover:border-slate-700';
+
+        const quickButtonsHtml = habit.quickAdds
+          .map(
+            (val) => `
+            <button
+              type="button"
+              data-habit-id="${habit.id}"
+              data-amount="${val}"
+              class="quick-log-btn flex-1 rounded-lg border px-2 py-1.5 text-xs font-bold transition active:scale-95 ${theme.quick}"
+            >
+              +${val}${habit.type === 'click' ? '' : ` ${habit.unit}`}
+            </button>`
+          )
+          .join('');
+
+        const controlsHtml =
+          habit.type === 'click'
+            ? `
+            <button
+              type="button"
+              data-habit-id="${habit.id}"
+              data-amount="1"
+              class="quick-log-btn flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold shadow-lg transition active:scale-95 ${theme.btn}"
+            >
+              <span>Log +1 ${habit.unit}</span>
+              <span class="rounded-md bg-black/20 px-1.5 py-0.5 text-xs">+${formatPts(habit.pointsPerUnit)} pts</span>
+            </button>`
+            : `
+            <div class="flex gap-2 mb-2.5">
+              ${quickButtonsHtml}
+            </div>
+            <form class="custom-log-form flex gap-2" data-habit-id="${habit.id}">
+              <input
+                type="number"
+                step="any"
+                min="0.1"
+                placeholder="Custom ${habit.unit}..."
+                class="w-full rounded-xl border border-slateborder bg-obsidian px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+              />
+              <button
+                type="submit"
+                class="shrink-0 rounded-xl px-4 py-2 text-sm font-bold transition active:scale-95 ${theme.btn}"
+              >
+                Add
+              </button>
+            </form>`;
+
+        card.innerHTML = `
+          <div>
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-3">
+                <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-800/80 text-2xl shadow-inner">${habit.icon}</div>
+                <div>
+                  <h3 class="text-base font-bold text-white leading-tight">${habit.name}</h3>
+                  <span class="mt-0.5 inline-block rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${theme.badge}">
+                    ${habit.ruleText}
+                  </span>
+                </div>
+              </div>
+              <div class="flex items-center gap-1">
+                <button type="button" data-edit-id="${habit.id}" title="Edit Habit" class="edit-habit-btn rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-800 hover:text-slate-200">
+                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                  </svg>
+                </button>
+                <button type="button" data-delete-id="${habit.id}" title="Delete Habit" class="delete-habit-btn rounded-lg p-1.5 text-slate-500 transition hover:bg-red-500/15 hover:text-red-400">
+                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Today's Progress Summary -->
+            <div class="mt-5 mb-2 flex items-baseline justify-between">
+              <div>
+                <span class="text-2xl font-extrabold text-white">${formatPts(loggedAmount)}</span>
+                <span class="text-xs font-medium text-slate-400"> / ${habit.dailyTarget} ${habit.unit}</span>
+              </div>
+              <div class="flex items-center gap-2 text-right">
+                ${
+                  habitEntries.length > 0
+                    ? `<button
+                        type="button"
+                        data-undo-habit-id="${habit.id}"
+                        title="Undo last ${habit.name} entry"
+                        class="undo-last-habit-btn flex items-center gap-1 rounded-md border border-slate-700/80 bg-slate-800/70 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300 transition hover:border-red-500/40 hover:bg-red-500/15 hover:text-red-300 active:scale-95"
+                      >
+                        <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a5 5 0 015 5v2M3 10l4-4M3 10l4 4" />
+                        </svg>
+                        <span>Undo</span>
+                      </button>`
+                    : ''
+                }
+                <span class="text-sm font-bold ${theme.text}">+${formatPts(loggedPoints)} pts</span>
+              </div>
+            </div>
+
+            <div class="mb-5 h-2 w-full overflow-hidden rounded-full bg-slate-800">
+              <div class="h-full rounded-full transition-all duration-500 ${theme.bar}" style="width: ${pct}%"></div>
+            </div>
+          </div>
+
+          <div>
+            ${controlsHtml}
+          </div>
+        `;
+
+        grid.appendChild(card);
+      });
+
+      // Attach listeners for quick log buttons
+      grid.querySelectorAll('.quick-log-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          logHabit(btn.dataset.habitId, btn.dataset.amount, btn);
+        });
+      });
+
+      // Attach listeners for per-habit "Undo" last entry button
+      grid.querySelectorAll('.undo-last-habit-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          undoLastForHabit(btn.dataset.undoHabitId);
+        });
+      });
+
+      // Attach listeners for custom numeric input forms
+      grid.querySelectorAll('.custom-log-form').forEach((form) => {
+        form.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const input = form.querySelector('input');
+          logHabit(form.dataset.habitId, input.value, form.querySelector('button'));
+          input.value = '';
+        });
+      });
+
+      // Edit habit button
+      grid.querySelectorAll('.edit-habit-btn').forEach((btn) => {
+        btn.addEventListener('click', () => openHabitModal(btn.dataset.editId));
+      });
+
+      // Delete habit button
+      grid.querySelectorAll('.delete-habit-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const h = state.habits.find((item) => item.id === btn.dataset.deleteId);
+          if (!h) return;
+          openConfirm(
+            `Delete "${h.name}"?`,
+            'This will remove the habit card. Your historical points will remain intact.',
+            () => {
+              state.habits = state.habits.filter((item) => item.id !== h.id);
+              saveState();
+              render();
+              showToast(`Deleted "${h.name}"`, '🗑️');
+            }
+          );
+        });
+      });
+    }
+
+    // Render Daily Activity Log
+    function renderActivityLog() {
+      const container = document.getElementById('activity-log');
+      const entries = getDayLogs(activeDateKey);
+
+      if (entries.length === 0) {
+        container.innerHTML = `
+          <div class="py-10 text-center">
+            <div class="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-800/70 text-xl">🌱</div>
+            <p class="text-sm font-medium text-slate-300">No habits logged for this day yet.</p>
+            <p class="mt-0.5 text-xs text-slate-500">Click any button above to start earning points!</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = entries
+        .map(
+          (entry) => `
+          <div class="flex items-center justify-between gap-3 py-3 transition hover:bg-slate-800/20 px-2 rounded-lg">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-800/80 text-lg">${entry.habitIcon}</span>
+              <div class="min-w-0">
+                <div class="truncate text-sm font-semibold text-white">
+                  ${entry.habitName}
+                  <span class="font-normal text-slate-400">· ${formatPts(entry.amount)} ${entry.unit}</span>
+                </div>
+                <div class="text-[11px] text-slate-500">${entry.timestamp}</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-3 shrink-0">
+              <span class="rounded-lg bg-emerald-500/15 px-2.5 py-1 text-xs font-bold text-emerald-400">+${formatPts(entry.points)} pts</span>
+              <button
+                type="button"
+                data-undo-id="${entry.id}"
+                title="Delete entry"
+                aria-label="Delete ${entry.habitName} entry"
+                class="undo-btn flex items-center justify-center rounded-lg border border-slate-700 p-1.5 text-slate-400 transition hover:border-red-500/40 hover:bg-red-500/15 hover:text-red-400 active:scale-95"
+              >
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </div>
+          </div>`
+        )
+        .join('');
+
+      container.querySelectorAll('.undo-btn').forEach((btn) => {
+        btn.addEventListener('click', () => undoLogEntry(btn.dataset.undoId));
+      });
+    }
+
+    // Add / Edit Habit Modal Handlers
+    function openHabitModal(editId = null) {
+      const modal = document.getElementById('habit-modal');
+      const title = document.getElementById('modal-title');
+      document.getElementById('habit-edit-id').value = editId || '';
+
+      if (editId) {
+        const h = state.habits.find((item) => item.id === editId);
+        if (!h) return;
+        title.textContent = 'Edit Habit';
+        document.getElementById('habit-icon').value = h.icon;
+        document.getElementById('habit-name').value = h.name;
+        document.getElementById('habit-points').value = h.pointsPerUnit;
+        document.getElementById('habit-per').value = 1;
+        document.getElementById('habit-unit').value = h.unit;
+        document.getElementById('habit-target').value = h.dailyTarget;
+        document.getElementById('habit-type').value = h.type;
+        document.getElementById('habit-color').value = h.color;
+        document.getElementById('habit-quick').value = h.quickAdds.join(', ');
+      } else {
+        title.textContent = 'Create Custom Habit';
+        document.getElementById('habit-form').reset();
+        document.getElementById('habit-icon').value = '⚡';
+        document.getElementById('habit-points').value = 10;
+        document.getElementById('habit-per').value = 1;
+        document.getElementById('habit-target').value = 1;
+        document.getElementById('habit-quick').value = '1, 2, 5';
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeHabitModal() {
+      const modal = document.getElementById('habit-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // Master Render
+    function render() {
+      renderStats();
+      renderWeeklyChart();
+      renderHabits();
+      renderActivityLog();
+    }
+
+    // Event Bindings
+    document.getElementById('prev-day-btn').addEventListener('click', () => {
+      activeDateKey = shiftDateKey(activeDateKey, -1);
+      render();
+    });
+
+    document.getElementById('next-day-btn').addEventListener('click', () => {
+      if (activeDateKey < getTodayKey()) {
+        activeDateKey = shiftDateKey(activeDateKey, 1);
+        render();
+      }
+    });
+
+    document.getElementById('open-add-modal-btn').addEventListener('click', () => openHabitModal());
+    document.getElementById('close-modal-btn').addEventListener('click', closeHabitModal);
+    document.getElementById('cancel-modal-btn').addEventListener('click', closeHabitModal);
+
+    document.getElementById('clear-day-btn').addEventListener('click', () => {
+      if (getDayLogs(activeDateKey).length === 0) {
+        showToast('Nothing to reset for this day', 'ℹ️');
+        return;
+      }
+      openConfirm(
+        'Reset this day?',
+        `All logged entries for ${formatDisplayDate(activeDateKey)} will be cleared.`,
+        () => {
+          state.logs[activeDateKey] = [];
+          saveState();
+          render();
+          showToast('Day cleared', '🧹');
+        }
+      );
+    });
+
+    document.getElementById('confirm-cancel-btn').addEventListener('click', closeConfirm);
+    document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+      if (typeof confirmCallback === 'function') confirmCallback();
+      closeConfirm();
+    });
+
+    document.getElementById('habit-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('habit-edit-id').value;
+      const icon = document.getElementById('habit-icon').value.trim() || '⚡';
+      const name = document.getElementById('habit-name').value.trim();
+      const pts = parseFloat(document.getElementById('habit-points').value) || 1;
+      const per = parseFloat(document.getElementById('habit-per').value) || 1;
+      const unit = document.getElementById('habit-unit').value.trim() || 'unit';
+      const dailyTarget = parseFloat(document.getElementById('habit-target').value) || 1;
+      const type = document.getElementById('habit-type').value;
+      const color = document.getElementById('habit-color').value;
+      const quickRaw = document.getElementById('habit-quick').value;
+
+      const pointsPerUnit = pts / per;
+      const ruleText = `+${formatPts(pts)} pts per ${formatPts(per)} ${unit}`;
+      const quickAdds = quickRaw
+        .split(',')
+        .map((v) => parseFloat(v.trim()))
+        .filter((v) => !isNaN(v) && v > 0);
+      if (quickAdds.length === 0) quickAdds.push(1);
+
+      if (editId) {
+        const idx = state.habits.findIndex((h) => h.id === editId);
+        if (idx !== -1) {
+          state.habits[idx] = { ...state.habits[idx], icon, name, unit, pointsPerUnit, ruleText, type, quickAdds, dailyTarget, color };
+          showToast(`Updated "${name}"`, '✅');
+        }
+      } else {
+        state.habits.push({
+          id: `custom_${Date.now()}`,
+          icon,
+          name,
+          unit,
+          pointsPerUnit,
+          ruleText,
+          type,
+          quickAdds: type === 'click' ? [1] : quickAdds,
+          dailyTarget,
+          color,
+        });
+        showToast(`Created "${name}"`, '🎉');
+      }
+
+      saveState();
+      closeHabitModal();
+      render();
+    });
+
+    // Boot
+    loadState();
+    render();
+  </script>
+</body>
+</html>
